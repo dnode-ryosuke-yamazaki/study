@@ -6,6 +6,8 @@ version: "1.0"
 
 # 失敗通知 タスク
 
+> 実装中: session study-95, branch: feature/digest-platform-failure-notification, started: 2026-11-10T11:28:39+09:00
+
 タスク 11件(claude 9 / copilot 2)
 
 > TDDで進める。各タスクは 🔴 Red(失敗するテストを書く) → 🟢 Green(最小実装) → 🔵 Refactor の順で進める。
