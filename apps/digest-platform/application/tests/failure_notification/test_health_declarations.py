@@ -1,7 +1,8 @@
+import datetime as dt
 import io
 import json
 import os
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 from tests.failure_notification.support import TempDirTestCase
 
@@ -138,3 +139,96 @@ class 引数なしの実行は条目を見せるだけ(TempDirTestCase):
         self.assertEqual(sorted(e["label"] for e in json.loads(out.getvalue())), sorted(entries()))
         self.assertEqual(os.stat(target).st_mtime_ns, before)
         self.assertEqual(sorted(os.listdir(self.tmp)), ["apps.json", "automation-health-check.json"])
+
+
+NOW = dt.datetime(2026, 11, 10, 9, 5, 7)
+OTHER_JOB = {"name": "夜間バッチ", "label": "com.example.night-batch", "trigger": {"type": "calendar", "times": ["01:00"]}}
+STALE_JOB = {"name": "digest old-digest 記事公開", "label": "com.example.digest-old-digest-publish"}
+
+
+class 宣言ファイルへの反映(TempDirTestCase):
+    """アプリを有効・無効にするたびに流しても同じ結果になり、無効にしたアプリの条目も消えるようにする。
+    書き換える前の宣言ファイルは控えとして残し、他のジョブの条目と注記のキーには触らない。
+    否定確認: 既存の条目を取り除く処理を外すと、2回目の反映で digest の条目が重なって落ちる"""
+
+    def setUp(self):
+        super().setUp()
+        self.registry_path = self.path("apps.json")
+        with open(self.registry_path, "w", encoding="utf-8") as f:
+            json.dump(REGISTRY, f)
+        self.target = self.path("automation-health-check.json")
+        self.original = {"_comment": "宣言の説明", "jobs": [OTHER_JOB, STALE_JOB]}
+        with open(self.target, "w", encoding="utf-8") as f:
+            json.dump(self.original, f, ensure_ascii=False)
+
+    def apply(self):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = decl.main(["--apply"], registry_path=self.registry_path, declarations_path=self.target, now=NOW)
+        self.out, self.err = out.getvalue(), err.getvalue()
+        return code
+
+    def read(self, path=None):
+        with open(path or self.target, encoding="utf-8") as f:
+            return json.load(f)
+
+    # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#ヘルスチェックの宣言への追加-1
+    def test_digestの条目を作り直した条目に置き換え無効にしたアプリの条目は消え他のジョブと注記は残る(self):
+        self.assertEqual(self.apply(), 0)
+        data = self.read()
+        self.assertEqual(data["_comment"], "宣言の説明")
+        self.assertEqual(data["jobs"][0], OTHER_JOB)
+        self.assertEqual(data["jobs"][1:], decl.build_entries(registry.Registry(REGISTRY)))
+        self.assertNotIn(STALE_JOB["label"], [j["label"] for j in data["jobs"]])
+
+    # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#ヘルスチェックの宣言への追加-1
+    def test_2回流しても宣言ファイルの内容は1回目と同じになる(self):
+        self.apply()
+        first = self.read()
+        self.assertEqual(self.apply(), 0)
+        self.assertEqual(self.read(), first)
+
+    # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#ヘルスチェックの宣言への追加-1
+    def test_書き換える前の宣言ファイルが日時付きの控えとして残り控えの名前と反映した識別名を標準出力に出す(self):
+        self.apply()
+        backup = self.target + ".bak-20261110-090507"
+        self.assertEqual(self.read(backup), self.original)
+        self.assertIn(os.path.basename(backup), self.out)
+        for label in entries():
+            self.assertIn(label, self.out)
+
+
+class 宣言ファイルが使えないときは書き換えない(TempDirTestCase):
+    """宣言ファイルが無い・JSON として読めないときに作り直すと、日次ヘルスチェックの他のジョブの宣言を失う。
+    否定確認: 読めないときに空の宣言から作り直すようにすると、終了コードが0になり落ちる"""
+
+    def setUp(self):
+        super().setUp()
+        self.registry_path = self.path("apps.json")
+        with open(self.registry_path, "w", encoding="utf-8") as f:
+            json.dump(REGISTRY, f)
+        self.target = self.path("automation-health-check.json")
+
+    def apply(self):
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(err):
+            code = decl.main(["--apply"], registry_path=self.registry_path, declarations_path=self.target, now=NOW)
+        self.err = err.getvalue()
+        return code
+
+    # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#ヘルスチェックの宣言への追加-1
+    def test_宣言ファイルが無ければ作らずに終了コード1で終わる(self):
+        self.assertEqual(self.apply(), 1)
+        self.assertEqual(sorted(os.listdir(self.tmp)), ["apps.json"])
+        self.assertTrue(self.err)
+
+    # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#ヘルスチェックの宣言への追加-1
+    def test_JSONとして読めない宣言ファイルは書き換えず控えも作らずに終了コード1で終わる(self):
+        for broken in ("{ 壊れた", json.dumps({"jobs": "一覧でない"}), json.dumps([1, 2])):
+            with self.subTest(broken=broken):
+                with open(self.target, "w", encoding="utf-8") as f:
+                    f.write(broken)
+                self.assertEqual(self.apply(), 1)
+                with open(self.target, encoding="utf-8") as f:
+                    self.assertEqual(f.read(), broken)
+                self.assertEqual(sorted(os.listdir(self.tmp)), ["apps.json", "automation-health-check.json"])
