@@ -7,6 +7,8 @@
 
 import datetime as dt
 
+from . import message
+
 KINDS = ("publish", "review")
 FINAL_REASONS = ("exhausted", "permanent", "last_chance", "expired", "missed", "manual", "corrupt", "warning")
 _REQUIRED = (
@@ -40,7 +42,16 @@ def validate(failure):
 
 
 def judge_and_notify(failure, write_post=None):
-    """12項目を受け取り {"notified": bool, "reason": "notified" | "already_notified" | "write_failed"} を返す。"""
+    """12項目を受け取り {"notified": bool, "reason": "notified" | "already_notified" | "write_failed"} を返す。
+
+    通知済みかどうかは実行係が渡す印だけで決め、確定の理由・試行回数・上限回数では見送らない。
+    write_post は本文を受け取って書けたかを返す関数(既定は監視スレッドの投稿先へ書き出す)。
+    """
     validate(failure)
-    write_post("")
-    return {"notified": True, "reason": "notified"}
+    if failure["alreadyNotified"]:
+        return {"notified": False, "reason": "already_notified"}
+    if write_post is None:
+        from .writer import write_post
+    if write_post(message.build_message(failure)):
+        return {"notified": True, "reason": "notified"}
+    return {"notified": False, "reason": "write_failed"}
