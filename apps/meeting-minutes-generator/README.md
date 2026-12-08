@@ -109,6 +109,34 @@ tail -f ~/Library/Application\ Support/meeting-minutes-generator/minutes.log
 | `MINUTES_GENERATOR_DAILY_KEYWORDS` | デイリー系会議の判定語(カンマ区切り) | `デイリー,daily,朝会,スタンドアップ,standup` |
 | `MINUTES_GENERATOR_WEB_VIEWER` | 議事録を開くファイルビューアのURL | 個人OneDriveの `onedrive.aspx` |
 | `MINUTES_GENERATOR_WEB_DIR` | 作業フォルダに対応する共有ストレージのサーバー相対パス | `/personal/.../Documents/00_root/auto` |
+| `MINUTES_GENERATOR_PROFILES_PATH` | 投稿先の振り分けに使うPJプロファイルの差し替え | `~/.claude/config/project-profiles.json` |
+
+### 案件のチャネルへ要約を振り分ける
+
+既定では、すべての会議の要約が `teamsNotice/minutesNotice/`(本人用のチャネルへ投稿するフロー)へ書き出されます。**特定のTeamsチームのチャネル会議の要約だけ**を、その案件のチャネル(またはチャネル内の特定スレッド)へ出したいときは、次の3つを揃えます。コードの変更は要りません。
+
+1. **投稿フォルダとPower Automateフローを用意する**: `teamsNotice/` 配下に専用サブフォルダ(例: `teamsNotice/projectA/`)を作り、そこへのファイル作成で案件チャネルへ投稿するフローを作ります(スレッドへの返信にするなら「チャネル内のメッセージで応答します」アクション)。手順は `extend-teams-automation` Skill の「B. Teams投稿に新しい投稿先を追加する」
+2. **投稿先を登録する**: `~/.claude/config/project-profiles.json` の最上位 `user.teams.destinations` に、表示名をキーとして `folder_path`(1の絶対パス)と `channel_type` を登録します
+3. **PJに録画元サイトを登録する**: 同じファイルの対象PJの `skills.meeting-minutes-generator` に次を書きます
+
+```json
+"meeting-minutes-generator": {
+  "transcript_sites": ["https://<テナント>.sharepoint.com/sites/<チーム>"],
+  "teams_destination": "<2で登録した表示名>"
+}
+```
+
+録画元サイトは、上流の teams-transcript-fetcher がVTTの隣に置く出どころファイル(`<VTT名>.source.json`)から読みます。サイトURLは前後の空白・末尾の `/`・大文字小文字の違いを無視して比べます。
+
+**振り分けられないときは既定の投稿先へ出ます**(本人用のチャネルなので、要約が意図しない共有先へ出ることはありません)。ログの見分け方:
+
+| ログ | 意味 |
+|---|---|
+| `投稿先を振り分けた: <VTT> -> <表示名>` | 案件の投稿フォルダへ書き出した |
+| `既定の投稿先へ出す: <VTT>: 出どころファイルが無い` / `一致するPJが無い` | 通常の状態(個人の会議・導入前のVTT・未登録のチーム)。INFO |
+| `投稿先を振り分けられないため既定へ出す: ...` | 設定の不整合(出どころが壊れている、PJプロファイルが読めない、投稿先が未登録、**投稿先のフォルダが無い**、複数のPJが同じサイトに一致)。WARNING。理由の文言に従って設定を直す |
+
+投稿先のフォルダは自動では作りません。フォルダが無いのはフローが未設定の可能性が高く、作って書き出しても誰にも投稿されないためです。
 
 ### 議事録のローカル控え
 

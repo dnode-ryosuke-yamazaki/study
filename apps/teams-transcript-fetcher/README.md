@@ -51,6 +51,7 @@ lint・buildコマンドは未整備です。
 | Power Automateのフロー | 監視しているサイト | 由来(台帳の `source`) |
 |---|---|---|
 | トランスクリプト取得-チーム全体版-台帳版 | `<テナント>.sharepoint.com/sites/Teams115` | `channel` |
+| トランスクリプト取得-<案件のチーム> | `<テナント>.sharepoint.com/sites/<案件のチーム>`(General の `Recordings`。実際のサイトURLはリポジトリに書かず、手元のPJプロファイルの `skills.meeting-minutes-generator.transcript_sites` に登録する) | `channel` |
 | トランスクリプト取得-Notチャネル会議-台帳版 | 個人OneDrive の `Recordings` | `personal` |
 | トランスクリプトURL発行-フロー2 | (要求置き場。サイトに依存しない) | — |
 
@@ -125,7 +126,7 @@ transcript/
 ├── ledger/     # Power Automateが作成、バッチが削除・退避
 ├── request/    # バッチが作成、Power Automateが削除(滞留時はバッチが退避)
 ├── url/        # Power Automateが作成、バッチが削除
-├── vtt/        # 成果物。トランスクリプトがここに溜まる
+├── vtt/        # 成果物。トランスクリプトと、その隣に録画元サイトを記した <VTT名>.source.json(下流の議事録バッチが投稿先の振り分けに使う)
 ├── invalid/    # 壊れた台帳・滞留した要求の退避先
 └── _status.md  # 処理結果と失敗の記録
 ```
