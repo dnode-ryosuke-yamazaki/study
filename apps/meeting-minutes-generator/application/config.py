@@ -24,6 +24,14 @@ from pathlib import Path
 #: 控えフォルダを差し替える環境変数。下流のツールが読む場所を変えたい場合のため。
 控えフォルダ環境変数 = "MINUTES_GENERATOR_MIRROR_DIR"
 
+#: 投稿先の振り分けに使うPJプロファイルを差し替える環境変数。テストが実物の
+#: プロファイル(実在の案件チャネルへの振り分け)を読まないようにするため。
+pjプロファイル環境変数 = "MINUTES_GENERATOR_PROFILES_PATH"
+
+#: 投稿先の振り分けの設定の正。Teamsの投稿先(user.teams.destinations)とPJごとの設定を
+#: 他のSkillと同じ1ファイルから解決する。仕様: requirements.md#Teamsへの共有 [3]
+既定のpjプロファイル = Path.home() / ".claude/config/project-profiles.json"
+
 #: デイリー系の判定語を差し替える環境変数(カンマ区切り)。
 判定語環境変数 = "MINUTES_GENERATOR_DAILY_KEYWORDS"
 
@@ -70,6 +78,10 @@ class 設定:
     #: 読めない(許可の付与は端末の管理設定により行えない)ため、議事録を入力に使う
     #: 下流のツールはこの控えを読む。仕様: requirements.md#議事録のローカル控え [1]
     控えフォルダ: Path
+
+    #: 録画元サイトによる投稿先の振り分けに使うPJプロファイル。
+    #: 仕様: requirements.md#Teamsへの共有 [3]
+    pjプロファイル: Path
 
     実行間隔秒: int
     生成タイムアウト秒: int
@@ -130,6 +142,7 @@ def load(
     作業フォルダ: Path | None = None,
     状態フォルダ: Path | None = None,
     控えフォルダ: Path | None = None,
+    pjプロファイル: Path | None = None,
 ) -> 設定:
     """設定を組み立てる。
 
@@ -150,10 +163,19 @@ def load(
             Path(控えの環境変数の値) if 控えの環境変数の値 else 状態フォルダ / "minutes"
         )
 
+    if pjプロファイル is None:
+        プロファイルの環境変数の値 = os.environ.get(pjプロファイル環境変数)
+        pjプロファイル = (
+            Path(プロファイルの環境変数の値)
+            if プロファイルの環境変数の値
+            else 既定のpjプロファイル
+        )
+
     return 設定(
         作業フォルダ=作業フォルダ,
         状態フォルダ=状態フォルダ,
         控えフォルダ=控えフォルダ,
+        pjプロファイル=pjプロファイル,
         # 仕様: design.md#定期実行と未処理VTTの検知(10分ごと)
         実行間隔秒=600,
         # 仕様: design.md#議事録の生成(タイムアウト15分)

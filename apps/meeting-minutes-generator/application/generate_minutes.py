@@ -24,6 +24,7 @@ from pathlib import Path
 import claude_runner
 import config
 import meeting_profile
+import notice_routing
 import state
 import summary_html
 import writer
@@ -198,11 +199,45 @@ def _1件を処理する(
             設定.ビューアURL, 設定.議事録フォルダのWebパス, 議事録パス.name
         )
         html = summary_html.htmlへ変換する(抜粋, 議事録パス.name, 全文リンク=リンク)
-        writer.投稿用に書き出す(html, 設定.投稿フォルダ, datetime.now())
     except OSError as 例外:
-        # 議事録は保存済みなので処理済みのまま。投稿だけの失敗として残す。
-        logger.warning("投稿用ファイルの書き出し失敗: %s: %s", 議事録パス.name, 例外)
+        logger.warning("投稿用ファイルの組み立て失敗: %s: %s", 議事録パス.name, 例外)
         結果.投稿失敗件数 += 1
+        return
+
+    振り分け = _投稿先を決める(設定, vttパス)
+    try:
+        writer.投稿用に書き出す(html, 振り分け.投稿フォルダ, datetime.now())
+    except OSError as 例外:
+        # 議事録は保存済みなので処理済みのまま。投稿だけの失敗として残す。振り分け先で
+        # 失敗しても既定へ書き直さない(同じ要約が別チャネルにも出るのを避ける)。
+        # 例外の文字列はフォルダのパスを含むため、種類と理由だけを出す。
+        logger.warning(
+            "投稿用ファイルの書き出し失敗: %s 投稿先=%s: %s %s",
+            議事録パス.name,
+            振り分け.表示名 or "既定",
+            type(例外).__name__,
+            例外.strerror or "",
+        )
+        結果.投稿失敗件数 += 1
+
+
+def _投稿先を決める(設定: config.設定, vttパス: Path) -> notice_routing.振り分け結果:
+    """録画元サイトで投稿フォルダを決め、どこへ出すかをログに残す。
+
+    振り分けられないときは既定の投稿フォルダ(本人用チャネル)になる。設定の不整合で
+    振り分けられなかったときだけWARNINGにする(出どころの無いVTTは通常の状態)。
+    仕様: requirements.md#Teamsへの共有 [3] [5] [8]
+    """
+    結果 = notice_routing.投稿先を決める(vttパス, 設定.投稿フォルダ, 設定.pjプロファイル)
+    if 結果.表示名 is not None:
+        logger.info(
+            "投稿先を振り分けた: %s -> %s(%s)", vttパス.name, 結果.表示名, 結果.理由
+        )
+    elif 結果.警告か:
+        logger.warning("投稿先を振り分けられないため既定へ出す: %s: %s", vttパス.name, 結果.理由)
+    else:
+        logger.info("既定の投稿先へ出す: %s: %s", vttパス.name, 結果.理由)
+    return 結果
 
 
 def 実行する(設定: config.設定, ロック: state.ロック | None = None) -> 実行結果:

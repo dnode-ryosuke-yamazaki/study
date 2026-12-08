@@ -157,3 +157,35 @@ class 議事録全文へのリンクの設定(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PJプロファイルの場所(unittest.TestCase):
+    """投稿先の振り分けに使うPJプロファイルの場所を、テストで差し替えられることを検証する。
+
+    テストが実物のプロファイルを読むと、実在の案件チャネルへの振り分けが
+    テスト結果に混ざるため。
+    """
+
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/requirements.md#teamsへの共有-3
+    def test_既定はホームのclaude設定のproject_profilesであること(self):
+        with mock.patch.dict("os.environ", {}, clear=True):
+            設定 = config.load()
+        self.assertEqual(
+            設定.pjプロファイル, Path.home() / ".claude/config/project-profiles.json"
+        )
+
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/requirements.md#teamsへの共有-3
+    def test_環境変数で差し替えられること(self):
+        with mock.patch.dict(
+            "os.environ", {config.pjプロファイル環境変数: "/tmp/profiles.json"}, clear=True
+        ):
+            設定 = config.load()
+        self.assertEqual(設定.pjプロファイル, Path("/tmp/profiles.json"))
+
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/requirements.md#teamsへの共有-3
+    def test_引数が最優先で使われること(self):
+        with mock.patch.dict(
+            "os.environ", {config.pjプロファイル環境変数: "/tmp/env.json"}, clear=True
+        ):
+            設定 = config.load(pjプロファイル=Path("/tmp/arg.json"))
+        self.assertEqual(設定.pjプロファイル, Path("/tmp/arg.json"))
