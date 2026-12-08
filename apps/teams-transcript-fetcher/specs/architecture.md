@@ -85,7 +85,7 @@ flowchart TD
         PA2["PAフロー② URL発行<br/>要求の作成をトリガーに実行"]
         PA3["PAフロー③ ハートビート<br/>5分間隔で現在時刻を上書き"]
         PA4["監視通知フロー(構築済み)<br/>teamsNotice/monitoring の新規ファイルをTeamsへ投稿"]
-        ODC["OneDrive(クラウド側)<br/>ledger / request / url / vtt<br/>invalid / _status.md / _heartbeat.txt<br/>teamsNotice/monitoring"]
+        ODC["OneDrive(クラウド側)<br/>ledger / request / url / vtt(VTT と出どころファイル)<br/>invalid / _status.md / _heartbeat.txt<br/>teamsNotice/monitoring"]
     end
 
     subgraph mac["ローカル Mac"]
@@ -148,7 +148,7 @@ flowchart TD
 
 | spec | 機能(利用者から見て) | 役割 | 依存 | 状態 |
 |---|---|---|---|---|
-| [transcript-auto-fetch](transcript-auto-fetch/requirements.md) | 会議のトランスクリプトが自動でOneDriveに溜まる | 会議のトランスクリプトを自動収集してOneDriveへ保存する | Power Automateの既存フロー2本の改造、OneDrive同期クライアントの稼働 | リリース済み |
+| [transcript-auto-fetch](transcript-auto-fetch/requirements.md) | 会議のトランスクリプトが自動でOneDriveに溜まる | 会議のトランスクリプトを自動収集してOneDriveへ保存し、録画元サイトを出どころファイルで下流へ渡す | Power Automateの既存フロー2本の改造、OneDrive同期クライアントの稼働 | 実装中 |
 | [sync-stall-recovery](sync-stall-recovery/requirements.md) | OneDrive同期が止まっても自動で復旧し、異常が通知される | ハートビートの鮮度で同期停滞を検知し、OneDriveの自動再起動と監視通知を行う | ハートビート用Power Automateフロー(5分間隔)、teamsNotice/monitoring監視フロー | リリース済み |
 
 ## ディレクトリ構成
