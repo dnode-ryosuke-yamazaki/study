@@ -1,5 +1,6 @@
 """トランスクリプトの書き出し(T12)のテスト。"""
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -110,3 +111,54 @@ class 出力置き場の外への書き出し(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class 出どころファイルの書き出し(unittest.TestCase):
+    """録画の出どころ(録画元サイト)を、下流の議事録バッチへ受け渡すファイルを検証する。
+
+    下流は録画元サイトで議事録要約の投稿先を振り分ける。出どころが読めないと
+    既定の投稿先へ出るだけなので、ここで守るべきは「名前」と「中身の最小性」。
+    """
+
+    def setUp(self):
+        self.一時ディレクトリ = tempfile.TemporaryDirectory()
+        self.出力フォルダ = Path(self.一時ディレクトリ.name) / "vtt"
+        self.addCleanup(self.一時ディレクトリ.cleanup)
+
+    # 仕様: apps/teams-transcript-fetcher/specs/transcript-auto-fetch/requirements.md#トランスクリプトの取得と保存-6
+    def test_vttファイル名に接尾辞を付けた名前で書き出されること(self):
+        パス = writer.出どころを書き出す(
+            self.出力フォルダ, "会議__20260819T1030__01.vtt",
+            サイトurl="https://example.sharepoint.com/sites/Team", 由来="channel",
+        )
+        self.assertEqual(パス.name, "会議__20260819T1030__01.vtt.source.json")
+        self.assertFalse(パス.name.endswith(".vtt"))
+
+    # 仕様: apps/teams-transcript-fetcher/specs/transcript-auto-fetch/requirements.md#トランスクリプトの取得と保存-6
+    def test_中身はサイトurlと由来の2項目だけであること(self):
+        パス = writer.出どころを書き出す(
+            self.出力フォルダ, "会議__20260819T1030__01.vtt",
+            サイトurl="https://example.sharepoint.com/sites/チーム", 由来=None,
+        )
+        中身 = json.loads(パス.read_text(encoding="utf-8"))
+        self.assertEqual(
+            中身, {"siteUrl": "https://example.sharepoint.com/sites/チーム", "source": None}
+        )
+        self.assertFalse(パス.read_bytes().startswith(b"\xef\xbb\xbf"))
+
+    # 仕様: apps/teams-transcript-fetcher/specs/transcript-auto-fetch/design.md#セキュリティ
+    def test_出力置き場の外を指す名前が拒否されること(self):
+        with self.assertRaises(writer.書き出し先が不正):
+            writer.出どころを書き出す(
+                self.出力フォルダ, "../外に出る.vtt", サイトurl="https://x", 由来="channel"
+            )
+
+    # 仕様: apps/teams-transcript-fetcher/specs/transcript-auto-fetch/design.md#トランスクリプトの取得と保存バッチ
+    def test_書き出し後に一時ファイルが残らないこと(self):
+        writer.出どころを書き出す(
+            self.出力フォルダ, "会議__20260819T1030__01.vtt", サイトurl="https://x", 由来="channel"
+        )
+        self.assertEqual(
+            sorted(p.name for p in self.出力フォルダ.iterdir()),
+            ["会議__20260819T1030__01.vtt.source.json"],
+        )

@@ -85,9 +85,10 @@ class 正常に取得できる場合(実行の土台):
             結果 = self.実行する()
         self.assertEqual(結果.成功件数, 1)
         self.assertFalse(台帳のパス.exists())
-        保存されたファイル = list(self.設定.出力フォルダ.iterdir())
+        # 出力置き場にはVTTの隣に出どころファイルも置かれるため、VTTだけを数える
+        # (仕様: requirements.md#トランスクリプトの取得と保存 [6])。
+        保存されたファイル = list(self.設定.出力フォルダ.glob("*.vtt"))
         self.assertEqual(len(保存されたファイル), 1)
-        self.assertTrue(保存されたファイル[0].name.endswith(".vtt"))
 
     # 仕様: apps/teams-transcript-fetcher/specs/transcript-auto-fetch/requirements.md#トランスクリプトの取得と保存-3
     def test_取得済みとして記録されること(self):
@@ -930,7 +931,7 @@ class 監視と取得の組み込み(実行の土台):
             with self.取得を差し替える(downloader.成功(本文=b"WEBVTT\n")):
                 終了コード = self._1サイクル()
         self.assertEqual(終了コード, 0)
-        self.assertEqual(len(list(self.設定.出力フォルダ.iterdir())), 1)
+        self.assertEqual(len(list(self.設定.出力フォルダ.glob("*.vtt"))), 1)
 
     # 仕様: apps/teams-transcript-fetcher/specs/sync-stall-recovery/design.md#エラーハンドリング
     def test_取得サイクルが例外でも通知の評価まで到達すること(self):
@@ -1026,3 +1027,78 @@ class 監視と取得の組み込み(実行の土台):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class 出どころの受け渡し(実行の土台):
+    """VTTと一緒に、録画元サイトを記した出どころファイルが置かれることを検証する。"""
+
+    def _出どころファイル(self):
+        return sorted(self.設定.出力フォルダ.glob("*.source.json"))
+
+    # 仕様: apps/teams-transcript-fetcher/specs/transcript-auto-fetch/requirements.md#トランスクリプトの取得と保存-6
+    def test_vttの隣に台帳のサイトと由来が書かれること(self):
+        self.台帳を置く()
+        with self.取得を差し替える(downloader.成功(本文=b"WEBVTT\n")):
+            self.実行する()
+        vtt = sorted(self.設定.出力フォルダ.glob("*.vtt"))
+        出どころ = self._出どころファイル()
+        self.assertEqual(len(vtt), 1)
+        self.assertEqual([p.name for p in 出どころ], [vtt[0].name + ".source.json"])
+        self.assertEqual(
+            json.loads(出どころ[0].read_text(encoding="utf-8")),
+            {"siteUrl": "https://example.sharepoint.com/sites/Team", "source": "channel"},
+        )
+
+    # 仕様: apps/teams-transcript-fetcher/specs/transcript-auto-fetch/requirements.md#トランスクリプトの取得と保存-6
+    def test_vttより先に出どころファイルが書かれること(self):
+        """下流はVTTの追加で即時起動するため、その時点で出どころが読めている必要がある。
+
+        否定確認: 出どころの書き出しをVTTの書き出しの後ろへ移すと、このテストを含む
+        3件が失敗することを確認済み。
+        """
+        self.台帳を置く()
+        順番 = []
+        本来の出どころ = fetch_transcripts.writer.出どころを書き出す
+        本来の書き出し = fetch_transcripts.writer.書き出す
+
+        def 出どころを記録(*引数, **名前付き):
+            順番.append("出どころ")
+            return 本来の出どころ(*引数, **名前付き)
+
+        def vttを記録(*引数, **名前付き):
+            順番.append("vtt")
+            return 本来の書き出し(*引数, **名前付き)
+
+        with self.取得を差し替える(downloader.成功(本文=b"WEBVTT\n")), mock.patch.object(
+            fetch_transcripts.writer, "出どころを書き出す", 出どころを記録
+        ), mock.patch.object(fetch_transcripts.writer, "書き出す", vttを記録):
+            self.実行する()
+        self.assertEqual(順番, ["出どころ", "vtt"])
+
+    # 仕様: apps/teams-transcript-fetcher/specs/transcript-auto-fetch/requirements.md#トランスクリプトの取得と保存-7
+    def test_出どころの書き出しに失敗してもvttは保存されること(self):
+        self.台帳を置く()
+        with self.取得を差し替える(downloader.成功(本文=b"WEBVTT\n")), mock.patch.object(
+            fetch_transcripts.writer, "出どころを書き出す", side_effect=OSError("書けない")
+        ), self.assertLogs(level="WARNING") as ログ:
+            結果 = self.実行する()
+        self.assertEqual(結果.成功件数, 1)
+        self.assertEqual(len(list(self.設定.出力フォルダ.glob("*.vtt"))), 1)
+        self.assertIn("出どころファイルの書き出しに失敗", "".join(ログ.output))
+
+    # 仕様: apps/teams-transcript-fetcher/specs/transcript-auto-fetch/requirements.md#トランスクリプトの取得と保存-8
+    def test_同名のvttがありスキップする場合は出どころを書かないこと(self):
+        self.台帳を置く()
+        # 1回目の実行で保存させ、取得済みの記録と出どころだけを消して同名のVTTが
+        # 残った状態を作る(記録の消失と同じ状況)。
+        with self.取得を差し替える(downloader.成功(本文=b"WEBVTT\n")):
+            self.実行する()
+        vtt = sorted(self.設定.出力フォルダ.glob("*.vtt"))[0]
+        for p in self._出どころファイル():
+            p.unlink()
+        self.設定.状態ファイル.unlink()
+        self.台帳を置く()
+        with self.取得を差し替える(downloader.成功(本文=b"WEBVTT\n")), self.assertLogs(level="WARNING"):
+            self.実行する()
+        self.assertTrue(vtt.exists())
+        self.assertEqual(self._出どころファイル(), [])
