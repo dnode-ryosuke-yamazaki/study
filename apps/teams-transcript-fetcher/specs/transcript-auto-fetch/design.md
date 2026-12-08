@@ -1,3 +1,9 @@
+---
+status: approved
+approved_date: 2026-09-15
+version: "1.0"
+---
+
 # Teams録画トランスクリプトの自動取得 — 設計
 
 対応する要件: [requirements.md](requirements.md)

@@ -1,3 +1,9 @@
+---
+status: approved
+approved_date: 2026-09-08
+version: "1.0"
+---
+
 # Teams録画トランスクリプトの自動取得
 
 ## サマリ

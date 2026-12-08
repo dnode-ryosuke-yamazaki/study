@@ -1,3 +1,9 @@
+---
+status: approved
+approved_date: 2026-09-15
+version: "1.0"
+---
+
 # Teams録画トランスクリプトの自動取得 — タスク分解
 
 > TDDで進める。各タスクは 🔴 Red(失敗するテストを書く) → 🟢 Green(最小実装) → 🔵 Refactor の順で進める。
