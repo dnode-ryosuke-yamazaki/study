@@ -198,6 +198,27 @@ class 既定の投稿先へ倒れる場合(振り分けのテスト基盤):
         self.既定になること(警告か=True)
         self.assertFalse(self.案件の投稿フォルダ.exists())
 
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/requirements.md#teamsへの共有-5
+    def test_投稿先のフォルダを権限で確認できなければ存在しないとは言わず警告すること(self):
+        """is_dir() は OSError を飲み込むため、権限の問題を「無い」と取り違えない。
+
+        否定確認: is_dir() で判定する実装に戻すと、このテストが失敗する。
+        """
+        self.出どころを置く({"siteUrl": 案件のサイト, "source": "channel"})
+        self.プロファイルを置く()
+        本来のstat = Path.stat
+
+        def 投稿先だけ拒否(self_, *引数, **名前付き):
+            if self_ == 投稿先:
+                raise PermissionError("operation not permitted")
+            return 本来のstat(self_, *引数, **名前付き)
+
+        投稿先 = self.案件の投稿フォルダ
+        with mock.patch.object(Path, "stat", 投稿先だけ拒否):
+            結果 = self.既定になること(警告か=True)
+        self.assertIn("確認できない", 結果.理由)
+        self.assertNotIn("存在しない", 結果.理由)
+
     # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/requirements.md#teamsへの共有-6
     def test_複数のPJが同じサイトに一致したら既定になり警告すること(self):
         self.出どころを置く({"siteUrl": 案件のサイト, "source": "channel"})

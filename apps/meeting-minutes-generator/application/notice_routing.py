@@ -15,6 +15,7 @@ requirements.md#Teamsへの共有 [3]〜[8] / design.md#投稿用ファイルの
 from __future__ import annotations
 
 import json
+import stat
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -94,10 +95,18 @@ def 投稿先を決める(
     if not フォルダのパス.is_absolute():
         # 設定値を他のパスに結合して使わない(design.md#セキュリティ)。
         return 既定(f"投稿先 {表示名!r} の folder_path が絶対パスでない", True)
-    if not フォルダのパス.is_dir():
-        # 作らない。フォルダが無い=Power Automateフローが未設定の見込みで、作っても
-        # 投稿されず、要約が誰にも届かないまま「成功」に見えてしまう。
-        # フォルダのパスは理由(=ログ)に出さない。表示名から引ける。
+    # is_dir() で確かめない。is_dir() は権限エラーなどの OSError を飲み込むため、
+    # 確認できないのか無いのかを運用者が切り分けられなくなる。
+    # フォルダを作らない。フォルダが無い=Power Automateフローが未設定の見込みで、作っても
+    # 投稿されず、要約が誰にも届かないまま「成功」に見えてしまう。
+    # フォルダのパスは理由(=ログ)に出さない。表示名から引ける。
+    try:
+        フォルダの情報 = フォルダのパス.stat()
+    except FileNotFoundError:
+        return 既定(f"投稿先 {表示名!r} のフォルダが存在しない", True)
+    except OSError as 例外:
+        return 既定(f"投稿先 {表示名!r} のフォルダを確認できない: {type(例外).__name__}", True)
+    if not stat.S_ISDIR(フォルダの情報.st_mode):
         return 既定(f"投稿先 {表示名!r} のフォルダが存在しない", True)
     return 振り分け結果(フォルダのパス, 表示名, f"PJ {pj名} の録画元サイトに一致")
 
