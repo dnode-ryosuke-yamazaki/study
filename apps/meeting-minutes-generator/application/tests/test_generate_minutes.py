@@ -468,3 +468,31 @@ class 投稿先の振り分けの通し(バッチのテスト基盤):
         with self._成功する生成() as 生成, self.assertLogs(level="INFO"):
             generate_minutes.実行する(self.設定)
         self.assertEqual(生成.call_count, 1)
+
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/design.md#投稿用ファイルの書き出し
+    def test_振り分け先への書き出しに失敗しても既定へ書き直さないこと(self):
+        """同じ要約が本人用と案件用の両方に出る(片方は誤送出に見える)のを避ける。"""
+        self.vttと出どころを置く(
+            "案件定例.vtt", json.dumps({"siteUrl": self.案件のサイト, "source": "channel"})
+        )
+        with self._成功する生成(), mock.patch(
+            "generate_minutes.writer.投稿用に書き出す",
+            side_effect=PermissionError(13, "Permission denied", str(self.案件の投稿フォルダ)),
+        ), self.assertLogs(level="WARNING") as ログ:
+            結果 = generate_minutes.実行する(self.設定)
+        self.assertEqual(結果.投稿失敗件数, 1)
+        self.assertFalse(self.設定.投稿フォルダ.exists() and any(self.設定.投稿フォルダ.iterdir()))
+        self.assertTrue(state.読み込む(self.設定.状態ファイル).処理済みか("案件定例.vtt"))
+        # 失敗のログに投稿先の表示名を残し、投稿先のフォルダのパスは出さない
+        出力 = "".join(ログ.output)
+        self.assertIn("案件議事録", 出力)
+        self.assertNotIn(str(self.案件の投稿フォルダ), 出力)
+
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/design.md#セキュリティ
+    def test_振り分けのログに投稿先のフォルダのパスが出ないこと(self):
+        self.vttと出どころを置く(
+            "案件定例.vtt", json.dumps({"siteUrl": self.案件のサイト, "source": "channel"})
+        )
+        with self._成功する生成(), self.assertLogs(level="INFO") as ログ:
+            generate_minutes.実行する(self.設定)
+        self.assertNotIn(str(self.案件の投稿フォルダ), "".join(ログ.output))

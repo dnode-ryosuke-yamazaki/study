@@ -12,6 +12,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import notice_routing
 
@@ -98,6 +99,54 @@ class 既定の投稿先へ倒れる場合(振り分けのテスト基盤):
         self.出どころを置く({"siteUrl": "https://contoso-my.sharepoint.com/personal/me", "source": "personal"})
         self.プロファイルを置く()
         self.既定になること(警告か=False)
+
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/requirements.md#teamsへの共有-5
+    def test_出どころファイルを権限などで読めなければ既定になり警告すること(self):
+        """同期フォルダの読み取り失敗を「無い」(通常)と取り違えない。"""
+        self.出どころを置く({"siteUrl": 案件のサイト, "source": "channel"})
+        self.プロファイルを置く()
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError("operation not permitted")):
+            結果 = self.既定になること(警告か=True)
+        self.assertIn("読めない", 結果.理由)
+
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/requirements.md#teamsへの共有-5
+    def test_出どころの有無の確認自体が権限で失敗しても無いとは扱わないこと(self):
+        """exists() は OSError を飲み込んで False を返すので、それに頼らないことを確かめる。
+
+        否定確認: 読む前に exists() で確かめる実装に戻すと、このテストが失敗する。
+        """
+        self.出どころを置く({"siteUrl": 案件のサイト, "source": "channel"})
+        self.プロファイルを置く()
+        with mock.patch.object(Path, "exists", return_value=False), mock.patch.object(
+            Path, "read_text", side_effect=PermissionError("operation not permitted")
+        ):
+            self.既定になること(警告か=True)
+
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/requirements.md#teamsへの共有-3
+    def test_サイトが前方一致するだけでは振り分けないこと(self):
+        self.出どころを置く({"siteUrl": 案件のサイト + "2", "source": "channel"})
+        self.プロファイルを置く()
+        self.既定になること(警告か=False)
+
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/requirements.md#teamsへの共有-3
+    def test_サイト一覧の形が不正なPJは読み飛ばし別のPJには一致すること(self):
+        self.出どころを置く({"siteUrl": 案件のサイト, "source": "channel"})
+        self.プロファイルを置く(
+            追加のPJ={
+                "壊れたPJ1": {"skills": {"meeting-minutes-generator": {"transcript_sites": 案件のサイト}}},
+                "壊れたPJ2": {"skills": {"meeting-minutes-generator": {"transcript_sites": [123, None]}}},
+            }
+        )
+        self.assertEqual(self.決める().投稿フォルダ, self.案件の投稿フォルダ)
+
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/design.md#セキュリティ
+    def test_理由に投稿先のフォルダのパスを含めないこと(self):
+        self.出どころを置く({"siteUrl": 案件のサイト, "source": "channel"})
+        self.案件の投稿フォルダ.rmdir()
+        self.プロファイルを置く()
+        結果 = self.既定になること(警告か=True)
+        self.assertNotIn(str(self.案件の投稿フォルダ), 結果.理由)
+        self.assertIn("案件議事録", 結果.理由)
 
     # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/requirements.md#teamsへの共有-5
     def test_出どころファイルがJSONとして不正なら既定になり警告すること(self):

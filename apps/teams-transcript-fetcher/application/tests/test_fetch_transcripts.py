@@ -85,10 +85,14 @@ class 正常に取得できる場合(実行の土台):
             結果 = self.実行する()
         self.assertEqual(結果.成功件数, 1)
         self.assertFalse(台帳のパス.exists())
-        # 出力置き場にはVTTの隣に出どころファイルも置かれるため、VTTだけを数える
-        # (仕様: requirements.md#トランスクリプトの取得と保存 [6])。
+        # 出力置き場にはVTTと、その隣の出どころファイルだけが残る(一時ファイルの残骸が
+        # 無い)。仕様: requirements.md#トランスクリプトの取得と保存 [6]
         保存されたファイル = list(self.設定.出力フォルダ.glob("*.vtt"))
         self.assertEqual(len(保存されたファイル), 1)
+        self.assertEqual(
+            {p.name for p in self.設定.出力フォルダ.iterdir()},
+            {保存されたファイル[0].name, 保存されたファイル[0].name + ".source.json"},
+        )
 
     # 仕様: apps/teams-transcript-fetcher/specs/transcript-auto-fetch/requirements.md#トランスクリプトの取得と保存-3
     def test_取得済みとして記録されること(self):

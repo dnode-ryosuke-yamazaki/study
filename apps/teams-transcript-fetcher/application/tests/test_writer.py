@@ -162,3 +162,12 @@ class 出どころファイルの書き出し(unittest.TestCase):
             sorted(p.name for p in self.出力フォルダ.iterdir()),
             ["会議__20260819T1030__01.vtt.source.json"],
         )
+
+    # 仕様: apps/teams-transcript-fetcher/specs/transcript-auto-fetch/requirements.md#ファイル名-8
+    def test_vtt名が上限の120文字でも切り詰めずに接尾辞を足すこと(self):
+        """下流はVTT名に接尾辞を足して出どころを探すため、切り詰めると見つからない。"""
+        vtt名 = "あ" * (120 - len("__20260819T1030__01.vtt")) + "__20260819T1030__01.vtt"
+        self.assertEqual(len(vtt名), 120)
+        パス = writer.出どころを書き出す(self.出力フォルダ, vtt名, サイトurl="https://x", 由来="channel")
+        self.assertEqual(パス.name, vtt名 + ".source.json")
+        self.assertEqual(len(パス.name), 132)

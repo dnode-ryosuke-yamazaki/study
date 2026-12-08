@@ -52,20 +52,26 @@ def 投稿先を決める(
         return 振り分け結果(既定の投稿フォルダ, None, 理由, 警告か)
 
     出どころパス = vttパス.with_name(vttパス.name + 出どころの接尾辞)
-    if not 出どころパス.exists():
-        return 既定("出どころファイルが無い", False)
+    # exists() で先に確かめない。exists() は権限エラーなどの OSError を飲み込んで
+    # False を返すため、同期フォルダの読み取り失敗を「無い」(通常)と取り違える。
     try:
         出どころ = json.loads(出どころパス.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as 例外:
-        return 既定(f"出どころファイルを読めない: {例外}", True)
+    except FileNotFoundError:
+        return 既定("出どころファイルが無い", False)
+    except OSError as 例外:
+        return 既定(f"出どころファイルを読めない: {type(例外).__name__}", True)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return 既定("出どころファイルを読めない: JSONとして不正", True)
     サイト = 出どころ.get("siteUrl") if isinstance(出どころ, dict) else None
     if not isinstance(サイト, str) or not サイト.strip():
         return 既定("出どころファイルに録画元サイトが無い", True)
 
     try:
         プロファイル = json.loads(pjプロファイル.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as 例外:
-        return 既定(f"PJプロファイルを読めない: {例外}", True)
+    except OSError as 例外:
+        return 既定(f"PJプロファイルを読めない: {type(例外).__name__}", True)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return 既定("PJプロファイルを読めない: JSONとして不正", True)
     if not isinstance(プロファイル, dict):
         return 既定("PJプロファイルの形式が不正", True)
 
@@ -91,7 +97,8 @@ def 投稿先を決める(
     if not フォルダのパス.is_dir():
         # 作らない。フォルダが無い=Power Automateフローが未設定の見込みで、作っても
         # 投稿されず、要約が誰にも届かないまま「成功」に見えてしまう。
-        return 既定(f"投稿先 {表示名!r} のフォルダが存在しない: {フォルダ}", True)
+        # フォルダのパスは理由(=ログ)に出さない。表示名から引ける。
+        return 既定(f"投稿先 {表示名!r} のフォルダが存在しない", True)
     return 振り分け結果(フォルダのパス, 表示名, f"PJ {pj名} の録画元サイトに一致")
 
 
