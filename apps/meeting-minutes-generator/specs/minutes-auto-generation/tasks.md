@@ -4,6 +4,8 @@ approved_date: 2026-12-08
 version: "1.1"
 ---
 
+> 実装中: session autopilot-2026-12-08, branch: feature/minutes-notice-routing-impl, started: 2026-12-08T02:14:39Z
+
 # 会議後の議事録自動生成 タスク分解
 
 タスク 23件(claude 23 / copilot 0)

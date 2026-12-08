@@ -4,9 +4,11 @@ approved_date: 2026-12-08
 version: "1.1"
 ---
 
+> 実装中: session autopilot-2026-12-08, branch: feature/minutes-notice-routing-impl, started: 2026-12-08T02:14:39Z
+
 # Teams録画トランスクリプトの自動取得 — タスク分解
 
-タスク 33件(claude 33 / copilot 0)。T1〜T32は実装済みで、T33も同じブランチで実装を進めているため、委任先を選ぶ対象が無く全件をclaude担当にした(番号の無い「TLS検証文脈を1ファイルにまとめ、写しとして持つ」も実装済み) 【推測】
+タスク 33件(claude 33 / copilot 0)。T1〜T32は実装済みで、T33も同じブランチで実装を進めているため、委任先を選ぶ対象が無く全件をclaude担当にした(番号の無い「TLS検証文脈を1ファイルにまとめ、写しとして持つ」も実装済み)
 
 > TDDで進める。各タスクは 🔴 Red(失敗するテストを書く) → 🟢 Green(最小実装) → 🔵 Refactor の順で進める。
 
