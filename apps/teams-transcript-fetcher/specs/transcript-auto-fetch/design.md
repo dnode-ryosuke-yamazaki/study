@@ -644,19 +644,19 @@ sequenceDiagram
 
 `apps/teams-transcript-fetcher/application/` 配下のバッチ一式(外部ライブラリは追加しない) 〔合意〕
 
-今回の改訂では `writer.py` に出どころファイルの書き出しを足し、`fetch_transcripts.py` から台帳の出どころを渡す 〔提案〕
+出どころファイルは `writer.py` の `出どころを書き出す` が書き、`fetch_transcripts.py` が台帳の出どころを渡す 〔提案〕
 
 <details><summary>詳細を開く</summary>
 
 ```
-apps/teams-transcript-fetcher/application/fetch_transcripts.py     (新規・エントリポイント/1サイクルの制御。改訂1.1で台帳の出どころを書き出しへ渡す)
+apps/teams-transcript-fetcher/application/fetch_transcripts.py     (エントリポイント/1サイクルの制御。台帳の出どころを出どころファイルの書き出しへ渡す)
 apps/teams-transcript-fetcher/application/config.py                (新規・パスと閾値の設定)
 apps/teams-transcript-fetcher/application/ledger.py                (新規・台帳と要求とURLの読み書き)
 apps/teams-transcript-fetcher/application/naming.py                (新規・識別子と出力ファイル名の組み立て)
 apps/teams-transcript-fetcher/application/state.py                 (新規・取得済み記録とロック)
 apps/teams-transcript-fetcher/application/materialize.py           (新規・未実体化ファイルの実体化許可と判別)
 apps/teams-transcript-fetcher/application/downloader.py            (新規・URLへのアクセスと応答の分類)
-apps/teams-transcript-fetcher/application/writer.py                (新規・トランスクリプトの書き出し。改訂1.1で出どころファイルの書き出しを追加)
+apps/teams-transcript-fetcher/application/writer.py                (トランスクリプトと出どころファイル(`出どころを書き出す`)の書き出し)
 apps/teams-transcript-fetcher/application/status_log.py            (新規・処理結果の記録)
 apps/teams-transcript-fetcher/application/launchd/*.plist          (新規・起動の定義。即時起動と定期起動)
 apps/teams-transcript-fetcher/application/power-automate/           (新規・改造したフロー定義と適用手順)

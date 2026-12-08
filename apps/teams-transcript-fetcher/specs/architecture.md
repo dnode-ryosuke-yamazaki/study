@@ -62,17 +62,20 @@ flowchart LR
     teams["Microsoft Teams"]
     pa["Power Automate"]
     od["OneDrive for Business"]
+    mm["meeting-minutes-generator(下流の議事録バッチ)"]
 
     teams --> pa
     pa --> od
     od --> app
     app --> od
     app --> user
+    od --> mm
 ```
 
 - `Power Automate` は録画の検知・台帳の作成・ダウンロードURLの発行を担う外部の実行環境で、テナント側に存在しこのリポジトリでは管理しない
 - 本アプリと `Power Automate` は直接通信せず、`OneDrive` 上のファイルを介してやり取りする([実行環境](transcript-auto-fetch/requirements.md#実行環境) [3])
 - 利用者は蓄積されたWEBVTTをOneDrive上で参照する
+- 下流の議事録バッチ(meeting-minutes-generator)は `vtt/` のVTTと、その隣の出どころファイル(録画元サイトの記録)を読み、議事録の生成と要約の投稿先の振り分けに使う([依存関係](transcript-auto-fetch/requirements.md#依存関係))
 - 異常時の監視通知は、バッチがOneDriveへ書き出したファイルをPower AutomateがTeamsへ投稿する形で利用者(運用者)へ届く
 
 ## システム構成図

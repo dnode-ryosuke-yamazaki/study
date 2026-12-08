@@ -519,7 +519,7 @@ launchd起動でも未実体化のファイルを読めるようにする
 
 ## 録画の出どころを下流へ渡す
 
-下流の meeting-minutes-generator が議事録要約のTeams投稿先を録画元サイトごとに振り分けるため、保存するVTTの隣に出どころファイルを書く(改訂1.1)。
+下流の meeting-minutes-generator が議事録要約のTeams投稿先を録画元サイトごとに振り分けるため、保存するVTTの隣に出どころファイルを書く。
 
 ### T33. 出どころファイルの書き出し(writer.py・fetch_transcripts.py) 【担当: claude】
 
@@ -534,8 +534,8 @@ launchd起動でも未実体化のファイルを読めるようにする
 - 🔴 テスト: 出どころファイルの書き出しに失敗しても、VTTは保存され取得済みとして記録されること。失敗が WARNING のログに残ること
 - 🔴 テスト: 同名のVTTが既にあり保存をスキップする場合は、出どころファイルを書かないこと
 - 🔴 テスト: 出どころファイルの名前が `.vtt` で終わらないこと(下流が `*.vtt` だけを入力として拾うため)
-- 🟢 `writer.py` の `書き出す` に出どころ(`siteUrl`・`source`)を受け取る引数を足し、同名VTTの有無を確かめた後・VTTの書き出しの前に出どころファイルを書く。`fetch_transcripts.py` から台帳の `サイトurl`・`由来` を渡す
-- 🔵 `writer.py` の仕様コメントの手順番号を [design.md#トランスクリプトの取得と保存バッチ](design.md#トランスクリプトの取得と保存バッチ) の手順6〜8に追随させる(手順の追加で番号がずれた)
+- 🟢 `writer.py` に出どころファイルを書く `出どころを書き出す`(`siteUrl`・`source` を受け取る)を設け、同名VTTの有無を確かめた後・VTTの書き出しの前に呼ぶ。`fetch_transcripts.py` から台帳の `サイトurl`・`由来` を渡す
+- 🔵 `writer.py` の仕様コメントの手順番号を [design.md#トランスクリプトの取得と保存バッチ](design.md#トランスクリプトの取得と保存バッチ) の手順6〜8に合わせる
 - 完了条件: `apps/teams-transcript-fetcher/application` で `python3 -m unittest discover -s tests -t .` が全件成功すること
 - 完了条件: 下流のテスト(meeting-minutes-generator の test_notice_routing)も名前 `<VTT名>.source.json` とキー `siteUrl` を固定しており、契約を両側から守っていること
 - 仕様: [requirements.md#トランスクリプトの取得と保存](requirements.md#トランスクリプトの取得と保存) [6] [7] [8] / [requirements.md#ファイル名](requirements.md#ファイル名) [8] / [design.md#トランスクリプトの取得と保存バッチ](design.md#トランスクリプトの取得と保存バッチ) 手順6〜8 / [design.md#セキュリティ](design.md#セキュリティ) / [appendix.md#出どころファイル](appendix.md#出どころファイル)
