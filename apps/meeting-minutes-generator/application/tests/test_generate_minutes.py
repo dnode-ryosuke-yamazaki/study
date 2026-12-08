@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
+import json
+
 import claude_runner
 import config
 import writer
@@ -35,8 +37,12 @@ class バッチのテスト基盤(unittest.TestCase):
         self.一時ディレクトリ = tempfile.TemporaryDirectory()
         self.addCleanup(self.一時ディレクトリ.cleanup)
         ルート = Path(self.一時ディレクトリ.name)
+        # PJプロファイルも一時フォルダへ差し替える。実物を読むと実在の案件チャネルへの
+        # 振り分けがテストに混ざる。
         self.設定 = config.load(
-            作業フォルダ=ルート / "auto", 状態フォルダ=ルート / "app-support"
+            作業フォルダ=ルート / "auto",
+            状態フォルダ=ルート / "app-support",
+            pjプロファイル=ルート / "project-profiles.json",
         )
         self.設定.入力フォルダ.mkdir(parents=True)
 
@@ -389,3 +395,76 @@ class 失敗時の挙動(バッチのテスト基盤):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class 投稿先の振り分けの通し(バッチのテスト基盤):
+    """録画元サイトに応じて、投稿用ファイルの書き出し先が変わることを検証する。"""
+
+    案件のサイト = "https://contoso.sharepoint.com/sites/ProjectTeam"
+
+    def setUp(self):
+        super().setUp()
+        self.空の状態を保存する()
+        self.案件の投稿フォルダ = self.設定.作業フォルダ / "teamsNotice/minutesNoticeProject"
+        self.案件の投稿フォルダ.mkdir(parents=True)
+        self.設定.pjプロファイル.write_text(
+            json.dumps(
+                {
+                    "user": {"teams": {"destinations": {"案件議事録": {
+                        "folder_path": str(self.案件の投稿フォルダ), "channel_type": "shared"}}}},
+                    "profiles": {"案件": {"skills": {"meeting-minutes-generator": {
+                        "transcript_sites": [self.案件のサイト],
+                        "teams_destination": "案件議事録"}}}},
+                },
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+
+    def vttと出どころを置く(self, 名前: str, 出どころ: str) -> None:
+        self.vttを置く(名前)
+        (self.設定.入力フォルダ / (名前 + ".source.json")).write_text(出どころ, encoding="utf-8")
+
+    def _成功する生成(self):
+        return mock.patch(
+            "generate_minutes.claude_runner.生成する",
+            return_value=claude_runner.生成の結果(成功=True, 本文=整った議事録),
+        )
+
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/requirements.md#teamsへの共有-3
+    def test_登録されたサイトの録画の要約は案件の投稿フォルダへ書き出されること(self):
+        self.vttと出どころを置く(
+            "案件定例.vtt", json.dumps({"siteUrl": self.案件のサイト, "source": "channel"})
+        )
+        with self._成功する生成(), self.assertLogs(level="INFO") as ログ:
+            結果 = generate_minutes.実行する(self.設定)
+        self.assertEqual(結果.成功件数, 1)
+        self.assertEqual(len(list(self.案件の投稿フォルダ.glob("minutes-*.txt"))), 1)
+        self.assertEqual(list(self.設定.投稿フォルダ.glob("minutes-*.txt")), [])
+        # 仕様: requirements.md#teamsへの共有-8(どこへ出たかを後から追える)
+        self.assertIn("案件議事録", "".join(ログ.output))
+
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/requirements.md#teamsへの共有-5
+    def test_出どころが無い録画の要約は既定の投稿フォルダへ書き出されること(self):
+        self.vttを置く("個人の会議.vtt")
+        with self._成功する生成(), self.assertLogs(level="INFO"):
+            generate_minutes.実行する(self.設定)
+        self.assertEqual(len(list(self.設定.投稿フォルダ.glob("minutes-*.txt"))), 1)
+        self.assertEqual(list(self.案件の投稿フォルダ.glob("minutes-*.txt")), [])
+
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/requirements.md#teamsへの共有-5
+    def test_設定の不整合で振り分けられないときは既定へ書き出し警告を残すこと(self):
+        self.vttと出どころを置く("案件定例.vtt", "{壊れている")
+        with self._成功する生成(), self.assertLogs(level="WARNING") as ログ:
+            generate_minutes.実行する(self.設定)
+        self.assertEqual(len(list(self.設定.投稿フォルダ.glob("minutes-*.txt"))), 1)
+        self.assertIn("出どころファイルを読めない", "".join(ログ.output))
+
+    # 仕様: apps/meeting-minutes-generator/specs/minutes-auto-generation/requirements.md#新規トランスクリプトの検知
+    def test_出どころファイルそのものは議事録生成の対象にならないこと(self):
+        self.vttと出どころを置く(
+            "案件定例.vtt", json.dumps({"siteUrl": self.案件のサイト, "source": "channel"})
+        )
+        with self._成功する生成() as 生成, self.assertLogs(level="INFO"):
+            generate_minutes.実行する(self.設定)
+        self.assertEqual(生成.call_count, 1)
