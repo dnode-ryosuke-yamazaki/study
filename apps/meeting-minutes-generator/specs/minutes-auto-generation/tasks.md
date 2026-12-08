@@ -7,6 +7,8 @@ version: "1.1"
 
 タスク 23件(claude 23 / copilot 0)
 
+担当: `agent-routing.json` はあるが、タスク1〜19は実装済み、20〜23も同じブランチで実装済みのため、委任の対象になる作業が無く全件 claude とした
+
 > TDDで進める。各タスクは 🔴 Red(失敗するテストを書く) → 🟢 Green(最小実装) → 🔵 Refactor の順で進める。
 
 テストは `apps/meeting-minutes-generator/application/tests/` に unittest で書き、`python3 -m unittest discover -s tests -t .` で実行する(teams-transcript-fetcherと同じ)。`claude -p` の呼び出し・OneDriveフォルダはテストではモック・一時ディレクトリに差し替える。
@@ -181,7 +183,7 @@ launchdで無人実行できるようにし、Power Automateフローの新設�
 <details><summary>詳細を開く</summary>
 
 - 1件の処理で会議の性質を判定し、構成指示・検証・投稿する見出しに同じ判定結果を渡すこと
-- ログに会議種別・実尺を残すこと(トランスクリプト・議事録の本文は出さない)
+- ログに会議種別・実尺を残すこと(会議名はVTT・議事録のファイル名の一部としてだけローカルログに出し、トランスクリプト・議事録・要約の本文は出さない)
 
 </details>
 
@@ -232,7 +234,7 @@ launchdで無人実行できるようにし、Power Automateフローの新設�
 - 議事録フォルダの一覧取得が権限で失敗した場合、例外にせず「読めなかった」として返すこと
 - 個別のファイルが読めない場合はそのファイルを飛ばし、飛ばした件数を返すこと
 - バッチ本体が、ロックを取得できた実行で1回だけ呼ぶこと(VTTごとに呼ばないこと)。状態ファイルが無い初回実行でも呼ぶこと(design.md#定期実行と未処理VTTの検知 手順3〜4)
-- ログに写した件数・飛ばした件数を残すこと(本文・会議名は出さない)
+- ログに写した件数・飛ばした件数を残すこと(会議名はVTT・議事録のファイル名の一部としてだけローカルログに出し、トランスクリプト・議事録・要約の本文は出さない)
 - 対応: requirements.md#議事録のローカル控え [4] / design.md#控えのバックフィル
 
 </details>
@@ -289,7 +291,7 @@ VTTの録画元サイトを、表記ゆれに左右されずにPJプロファイ
 - `profiles.<PJ名>.skills.meeting-minutes-generator.transcript_sites` に一致するPJが1件なら、その `teams_destination` の表示名で `user.teams.destinations.<表示名>.folder_path` を引き、投稿フォルダと表示名を返すこと。`transcript_sites` が配列でない・要素が文字列でないPJは読み飛ばすこと
 - 一致するPJが無いときは「録画元サイトに一致するPJが無い: <siteUrl>」(INFO)で既定を返すこと
 - 複数のPJが一致したら振り分けず、両PJ名入りの理由(WARNING)で既定を返すこと
-- PJプロファイルが無い・読めない・形式不正、投稿先が `user.teams.destinations` に無い、`folder_path` が空・絶対パスでない、フォルダが存在しない、のいずれでも例外を出さず理由(WARNING)付きで既定を返すこと。`folder_path` を他のパスに結合しないこと。振り分け先フォルダを作らないこと
+- PJプロファイルが無い・読めない・形式不正、投稿先が `user.teams.destinations` に無い、`folder_path` が空・絶対パスでない、フォルダが存在しない・権限などで確認できない、のいずれでも例外を出さず理由(WARNING)付きで既定を返すこと。`folder_path` を他のパスに結合しないこと。振り分け先フォルダを作らないこと
 - 理由の文言に `folder_path` の値を含めないこと([appendix.md#ログの書式](appendix.md#ログの書式))
 - fixture: PJプロファイルは `project-profiles.example.json` の形にダミー値を入れて手書きする(実在の案件名・サイトURLを書かない)
 - 仕様: [requirements.md#teamsへの共有](requirements.md#teamsへの共有) [3][5][6][9] / [requirements.md#onedriveフォルダの使い方](requirements.md#onedriveフォルダの使い方) [3] / [design.md#投稿用ファイルの書き出し](design.md#投稿用ファイルの書き出し) 手順4-3〜4-6
@@ -303,7 +305,7 @@ VTTの録画元サイトを、表記ゆれに左右されずにPJプロファイ
 <details><summary>詳細を開く</summary>
 
 - `_投稿先を決める` が投稿用ファイルの書き出しの前に投稿フォルダを決め、そのフォルダへ書き出すこと
-- 振り分けたときはINFO「投稿先を振り分けた: <VTT> -> <表示名>(理由)」、設定の不整合はWARNING「投稿先を振り分けられないため既定へ出す: <VTT>: <理由>」、通常はINFO「既定の投稿先へ出す: <VTT>: <理由>」を残すこと。ログに `folder_path`・本文を出さないこと
+- 振り分けたときはINFO「投稿先を振り分けた: <VTT> -> <表示名>(理由)」、設定の不整合はWARNING「投稿先を振り分けられないため既定へ出す: <VTT>: <理由>」、通常はINFO「既定の投稿先へ出す: <VTT>: <理由>」を残すこと。ログに `folder_path` を出さないこと。会議名はVTT・議事録のファイル名の一部としてだけローカルログに出し、トランスクリプト・議事録・要約の本文は出さないこと
 - 振り分けの結果でVTTの状態を変えないこと。振り分け先への書き出しに失敗しても既定へ書き直さず、投稿の失敗としてWARNINGを残すこと
 - 完了条件: `apps/meeting-minutes-generator/application` で `python3 -m unittest discover -s tests -t .` が全件成功すること
 - 仕様: [requirements.md#teamsへの共有](requirements.md#teamsへの共有) [1][5][8] / [design.md#投稿用ファイルの書き出し](design.md#投稿用ファイルの書き出し) 手順5〜6 / [appendix.md#ログの書式](appendix.md#ログの書式)
@@ -328,5 +330,5 @@ VTTの録画元サイトを、表記ゆれに左右されずにPJプロファイ
 ## 確認チェックリスト(環境スモーク)
 
 - [ ] 本番と同じ経路(launchd)で起動する → 結果
-- [ ] 成果物(議事録・控え・投稿)が出る。案件のチームのチャネル会議の要約が `<案件のチーム>` General の指定スレッドに1件届き、案件以外の会議の要約は従来どおり本人用チャネルに届く → 結果
+- [ ] 成果物(議事録・控え・投稿)が出る。案件のチームのチャネル会議の要約が `<案件のチーム>` General の指定スレッドに1件届き、案件以外の会議の要約は既定の投稿先(本人用チャネル)に届く → 結果
 - [ ] 失敗させたときのログが残る(例: 振り分け先フォルダを一時的に外すと既定へ倒れ、WARNINGが残る) → 結果
