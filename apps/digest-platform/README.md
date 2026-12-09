@@ -34,7 +34,14 @@ cd "$HOME/repo/study/apps/digest-platform/application"
 python3 -m unittest discover -s tests/runner -t .
 ```
 
-性能テスト(`tests/perf/`。入口から起動コマンドの直前までが5秒以内かを測る)は毎回の TDD では回さず、単独で回す。
+失敗通知と宣言の生成スクリプトの単体テスト(`tests/failure_notification/`)。
+
+```bash
+cd "$HOME/repo/study/apps/digest-platform/application"
+python3 -m unittest discover -s tests/failure_notification -t .
+```
+
+性能テスト(`tests/perf/`。入口から起動コマンドの直前までが5秒以内か、1件の失敗の通知の書き出しまでが40秒以内かを測る)は毎回の TDD では回さず、単独で回す。
 
 ```bash
 cd "$HOME/repo/study/apps/digest-platform/application"
@@ -94,14 +101,34 @@ launchctl disable gui/$(id -u)/com.example.digest-research-digest-publish
 
 ## アプリを有効にするとき
 
-failure-notification(失敗通知の判定関数 `failure_notification`)を実装するまでは、どのアプリも有効にしない。実装前に有効にすると、失敗が確定するたびに判定関数を読み込めず「通知の失敗」(要約ログに WARNING と `RUN-FAILED`)になり、35日間、起動のたびに渡し直しが繰り返される。
+最初のアプリを有効にする前に、「監視スレッドの用意」の手順で投稿先「Digest監視」を用意しておく。投稿先が無いまま有効にすると、失敗が確定しても通知を書き出せず「書き出し失敗」(要約ログに WARNING と `RUN-FAILED`)になり、通知されないまま配信日が変わるたびに渡し直しが繰り返される。
 
-各アプリの spec を実装したら、次をまとめて行う。
+各アプリの spec を実装したら、次をまとめて行う。無効にするときも同じ順で、手順1で `publish.enabled` を `false` に、月次見直しを設定していたなら `review.dayOfMonth` も `null` に戻し、手順3で記事公開と月次見直し(末尾 `-review`)の両方のジョブを解除してから手順4〜6を流す(宣言からそのアプリの条目が消える)。記事公開と月次見直しは別々に有効・無効が決まる(`publish.enabled` を `false` にしても `review.dayOfMonth` が残っていれば月次見直しは有効のまま)ため、片方だけ戻すと、解除したジョブの条目が宣言に残り、日次ヘルスチェックが毎朝「未登録」と報告する。
 
 1. `application/launchd/apps.json` のそのアプリの `publish.enabled` を `true` にする(月次見直しも動かすなら `review.dayOfMonth` に日を入れる)
 2. 「plist の生成」のコマンドで plist を生成し直す
 3. 「launchd への登録・解除・即時起動」のコマンドで、そのアプリのジョブを登録(登録済みなら解除してから登録)し直す
-4. 日次ヘルスチェックの宣言にそのアプリの記事公開を足す。要約ログ `runner-publish.log` を `doneMarker: "RUN-SUCCEEDED"`・`failureMarkers: ["RUN-FAILED"]` で読み、時刻の一覧は `["06:30","10:30","14:30","18:30"]`(plist の起動時刻と一致させる)。月次見直しは稼働判定の対象外なので足さない
+4. 日次ヘルスチェックの宣言へ反映する。宣言ファイル `~/.claude/config/automation-health-check.json` を `.bak-<年月日-時分秒>` に控えてから、識別名が `com.example.digest-` で始まる条目を登録表から作り直す(他のジョブの条目は変えない)。引数なしで流すと、反映せずに作る条目を表示するだけになる
+   ```bash
+   cd "$HOME/repo/study/apps/digest-platform/application"
+   python3 launchd/make_health_declarations.py --apply
+   ```
+   毎日のアプリの記事公開は 06:30・10:30・14:30・18:30 の定時ジョブとして、週1回のアプリの記事公開と月次見直しは「毎日動くとは限らない」ジョブ(登録の有無だけを点検)として宣言される。宣言ファイルが無い・読めないときは書き換えずに終了コード1で止まる
+5. 日次ヘルスチェックの判定を手で1回回し、新しい条目が読めることを確かめる。実行ログに `実行開始:` と `実行終了:` の両方が出ていればよい
+   ```bash
+   launchctl kickstart -k gui/$(id -u)/com.example.automation-health-check
+   sleep 20
+   tail -30 ~/Library/Application\ Support/automation-health-check/run.log
+   ```
+6. Confluence の定期実行カタログ(「Claude Code カタログ」フォルダの定期実行カタログのページ)に同じジョブを載せる(無効にしたときは外す)。手順は `~/.claude/skill-authoring.md` の「定期実行のカタログ更新(Confluence)」
+
+## 監視スレッドの用意
+
+失敗の通知は Digestチャネルの監視スレッドに返信として届く。失敗通知は投稿先フォルダに `post-<日時>.txt` を書き出すだけで、Teams への投稿は Power Automate のフローが行う(teams-post と同じ方式)。最初のアプリを有効にする前に1回だけ行う。
+
+1. Teams の Digestチャネルに、通知をぶら下げる親メッセージ(例: 「Digest監視(失敗の通知はこのスレッドに届きます)」)を投稿する
+2. extend-teams-automation Skill を「Teams投稿先の追加」で起動し、投稿種別に「チャネル内の特定スレッド(固定メッセージ)への返信」を選ぶ。表示名は `Digest監視`(失敗通知はこの名前で投稿先を引く)、返信先は手順1の親メッセージにする。フローの作成・投稿先フォルダの作成・`~/.claude/config/project-profiles.json` の `user.teams.destinations` への登録は、Skill の手順に従う
+3. Skill の手順の投稿確認で、手順1のスレッドに返信が付くことを確かめる
 
 ## 手動実行
 
