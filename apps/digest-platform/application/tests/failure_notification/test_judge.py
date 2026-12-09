@@ -15,6 +15,7 @@ class 確定済みの失敗を通知するかの判定(unittest.TestCase):
 
     # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の判定-1
     def test_再実行の無い月次見直しは1回目の失敗で通知する(self):
+        """否定確認: 1回目の失敗を見送る分岐を足すと落ちる。"""
         result = self.judge(kind="review", attempt=1, maxAttempts=1, finalReason="exhausted")
         self.assertEqual(result, {"notified": True, "reason": "notified"})
         self.assertEqual(len(self.writer.contents), 1)
@@ -36,11 +37,13 @@ class 確定済みの失敗を通知するかの判定(unittest.TestCase):
 
     # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の判定-4
     def test_手動実行の失敗は直ちに通知する(self):
+        """否定確認: 手動実行の失敗を見送る分岐を足すと落ちる。"""
         result = self.judge(manual=True, finalReason="manual", attempt=0)
         self.assertEqual(result, {"notified": True, "reason": "notified"})
 
     # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の判定-4、apps/digest-platform/specs/failure-notification/requirements.md#通知の判定-5
     def test_手動実行の失敗でも同じ配信日で通知済みなら見送る(self):
+        """否定確認: 手動実行なら通知済みの印を見ないようにすると落ちる。"""
         result = self.judge(manual=True, finalReason="manual", alreadyNotified=True)
         self.assertEqual(result, {"notified": False, "reason": "already_notified"})
 

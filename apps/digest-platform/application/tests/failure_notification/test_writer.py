@@ -61,6 +61,7 @@ class 監視スレッドの投稿先への書き出し(TempDirTestCase):
 
     # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の本文と投稿-6
     def test_投稿先の設定が無い壊れている表示名やフォルダの指定が無いときは試し直さずに諦める(self):
+        """否定確認: 設定が無いときも10秒待ってから諦めるようにすると落ちる。"""
         cases = {
             "設定ファイルが無い": lambda: os.remove(self.profiles),
             "JSONが壊れている": lambda: open(self.profiles, "w").write("{"),
@@ -101,6 +102,7 @@ class 監視スレッドの投稿先への書き出し(TempDirTestCase):
 
     # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の本文と投稿-6
     def test_2回目で書ければ通知したとして返す(self):
+        """否定確認: やり直しで書けたときに書き出し失敗と返すと落ちる。"""
         state = {"n": 0}
 
         def flaky_open(path, mode, encoding):
@@ -137,6 +139,7 @@ class 監視スレッドの投稿先への書き出し(TempDirTestCase):
 
     # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の本文と投稿-6
     def test_同じ秒の名前が1000件まで埋まっていれば書き出し失敗にする(self):
+        """否定確認: 連番の上限を1001にすると落ちる。"""
         names = ["post-20261106-184205.txt"] + [f"post-20261106-184205-{n}.txt" for n in range(2, 1001)]
         for name in names:
             open(os.path.join(self.folder, name), "w").close()
@@ -145,7 +148,8 @@ class 監視スレッドの投稿先への書き出し(TempDirTestCase):
 
     # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の本文と投稿-4
     def test_書き出しの前にデータレスのファイルを実体化するIO方針に切り替える(self):
-        """launchd から OneDrive の同期フォルダへ書くと EDEADLK になる例への備え。切り替えに失敗しても書き出しは続ける。"""
+        """launchd から OneDrive の同期フォルダへ書くと EDEADLK になる例への備え。切り替えに失敗しても書き出しは続ける。
+        否定確認: IO方針の切り替えの呼び出しを外すと落ちる。"""
         called = []
 
         def failing_policy():

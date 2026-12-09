@@ -39,6 +39,7 @@ class 実行係から受け取った12項目の確かめ(unittest.TestCase):
 
     # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の判定-6
     def test_確定の理由が契約の8種のどれでもなければ例外にする(self):
+        """否定確認: 確定の理由の値の照合を外すと落ちる。"""
         with self.assertRaises(ValueError) as ctx:
             self.judge(failure(finalReason="retrying"))
         self.assertIn("finalReason", str(ctx.exception))
@@ -53,7 +54,7 @@ class 実行係から受け取った12項目の確かめ(unittest.TestCase):
 
     # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の判定-6
     def test_文字列の項目が空や文字列でなければ例外にする(self):
-        """前日以前の締めで失敗日時の無い記録が渡る経路があるため、None も確かめる。"""
+        """前日以前の締めで失敗日時の無い記録が渡る経路があるため、None も確かめる。否定確認: 文字列かどうかと空かどうかの確かめを外す(None だけを弾く)と落ちる。"""
         for key, value in (("app", ""), ("date", None), ("failedAt", None), ("logPath", 3)):
             with self.subTest(key=key), self.assertRaises(ValueError) as ctx:
                 self.judge(failure(**{key: value}))
@@ -68,7 +69,7 @@ class 実行係から受け取った12項目の確かめ(unittest.TestCase):
 
     # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の判定-6
     def test_例外のメッセージには項目の値を入れない(self):
-        """値にはログのパス(ホームフォルダ名)が入りうるため、要約ログへ写る文に値を残さない。"""
+        """値にはログのパス(ホームフォルダ名)が入りうるため、要約ログへ写る文に値を残さない。否定確認: メッセージに項目の値を添えると落ちる。"""
         with self.assertRaises(ValueError) as ctx:
             self.judge(failure(kind="secret-kind-value", failedAt="secret-date-value"))
         self.assertNotIn("secret-kind-value", str(ctx.exception))
