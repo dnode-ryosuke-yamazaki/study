@@ -40,11 +40,25 @@ class 監視スレッドに載せる本文(unittest.TestCase):
 
     # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の本文と投稿-1
     def test_月次見直しで編があればジョブ名に系統の日本語名と編が入る(self):
+        """否定確認: ジョブ名に編を足す行を外すと落ちる。"""
         self.assertEqual(parts(build(kind="review", edition="am"))[1], "ジョブ: 月次見直し 2026-11-06 am")
 
     # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の本文と投稿-1
     def test_失敗日時はほかの時差で渡されても日本時間で書く(self):
+        """否定確認: 日本時間に直さずに書くと落ちる。"""
         self.assertEqual(parts(build(failedAt="2026-11-06T09:42:05+00:00"))[2], "失敗日時: 2026-11-06 18:42")
+
+    # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の本文と投稿-1
+    def test_協定世界時では前日でも日本時間で翌日になる失敗日時は日本時間の日付で書く(self):
+        """否定確認: 日付だけ日本時間に直さずに書く(時刻だけ直す)と落ちる。"""
+        for value in ("2026-11-05T21:30:00Z", "2026-11-05T21:30:00+00:00"):
+            with self.subTest(value=value):
+                self.assertEqual(parts(build(failedAt=value))[2], "失敗日時: 2026-11-06 06:30")
+
+    # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の本文と投稿-1
+    def test_時差の無い失敗日時は日本時間とみなして書く(self):
+        """否定確認: 時差の無い値を協定世界時とみなすと落ちる。"""
+        self.assertEqual(parts(build(failedAt="2026-11-06T18:42:05"))[2], "失敗日時: 2026-11-06 18:42")
 
     # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の本文と投稿-2、apps/digest-platform/specs/failure-notification/requirements.md#本文に載せないもの-1
     def test_失敗の種類と確定の理由と回数と手動かどうかの値は本文に載せない(self):
@@ -69,7 +83,7 @@ class 監視スレッドに載せる本文(unittest.TestCase):
 
     # 仕様: apps/digest-platform/specs/failure-notification/requirements.md#通知の本文と投稿-5
     def test_ホームフォルダの外のログの場所はそのまま書く(self):
-        """ホームフォルダ名と前方一致するだけの別のフォルダは置き換えない。"""
+        """ホームフォルダ名と前方一致するだけの別のフォルダは置き換えない。否定確認: ホームフォルダの前方一致を区切りの / なしで比べると落ちる。"""
         self.assertEqual(parts(build(logPath="/Users/someone2/x.log"))[3], "ログ: /Users/someone2/x.log")
 
 
