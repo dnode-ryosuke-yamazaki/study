@@ -103,7 +103,7 @@ launchctl disable gui/$(id -u)/com.example.digest-research-digest-publish
 
 最初のアプリを有効にする前に、「監視スレッドの用意」の手順で投稿先「Digest監視」を用意しておく。投稿先が無いまま有効にすると、失敗が確定しても通知を書き出せず「書き出し失敗」(要約ログに WARNING と `RUN-FAILED`)になり、通知されないまま配信日が変わるたびに渡し直しが繰り返される。
 
-各アプリの spec を実装したら、次をまとめて行う。無効にするときも同じ順で、手順1で `publish.enabled` を `false` に戻し、手順3でジョブを解除してから手順4〜6を流す(宣言からそのアプリの条目が消える)。
+各アプリの spec を実装したら、次をまとめて行う。無効にするときも同じ順で、手順1で `publish.enabled` を `false` に、月次見直しを設定していたなら `review.dayOfMonth` も `null` に戻し、手順3で記事公開と月次見直し(末尾 `-review`)の両方のジョブを解除してから手順4〜6を流す(宣言からそのアプリの条目が消える)。記事公開と月次見直しは別々に有効・無効が決まる(`publish.enabled` を `false` にしても `review.dayOfMonth` が残っていれば月次見直しは有効のまま)ため、片方だけ戻すと、解除したジョブの条目が宣言に残り、日次ヘルスチェックが毎朝「未登録」と報告する。
 
 1. `application/launchd/apps.json` のそのアプリの `publish.enabled` を `true` にする(月次見直しも動かすなら `review.dayOfMonth` に日を入れる)
 2. 「plist の生成」のコマンドで plist を生成し直す
