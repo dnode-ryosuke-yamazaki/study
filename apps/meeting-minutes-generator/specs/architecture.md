@@ -96,7 +96,7 @@ Python 3(標準ライブラリのみ)・launchd・claude CLI・Power Automate �
 
 | spec | 機能(利用者から見て) | 役割 | 依存 | 状態 |
 |---|---|---|---|---|
-| minutes-auto-generation | 会議後に議事録が自動で作られ、案件のチャネル会議は案件のチャネルへ共有される | VTT検知・議事録生成・OneDrive書き出し・ローカル控え書き出し・録画元サイトによる投稿先の振り分け・投稿用ファイル書き出し | teams-transcript-fetcher/transcript-auto-fetch の成果物(vtt/ と出どころファイル)を参照、PJプロファイル(~/.claude/config/project-profiles.json)を参照 | 実装中 |
+| minutes-auto-generation | 会議後に議事録が自動で作られ、案件のチャネル会議は案件のチャネルへ共有される | VTT検知・議事録生成・OneDrive書き出し・ローカル控え書き出し・録画元サイトによる投稿先の振り分け・投稿用ファイル書き出し | teams-transcript-fetcher/transcript-auto-fetch の成果物(vtt/ と出どころファイル)を参照、PJプロファイル(~/.claude/config/project-profiles.json)を参照 | リリース済み |
 
 ## 外部サービス
 

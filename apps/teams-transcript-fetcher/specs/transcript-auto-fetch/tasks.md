@@ -4,8 +4,6 @@ approved_date: 2026-12-08
 version: "1.1"
 ---
 
-> 実装中: session autopilot-2026-12-08, branch: feature/minutes-notice-routing-impl, started: 2026-12-08T02:14:39Z
-
 # Teams録画トランスクリプトの自動取得 — タスク分解
 
 タスク 33件(claude 33 / copilot 0)。T1〜T32は実装済みで、T33も同じブランチで実装を進めているため、委任先を選ぶ対象が無く全件をclaude担当にした(番号の無い「TLS検証文脈を1ファイルにまとめ、写しとして持つ」も実装済み)
@@ -542,4 +540,5 @@ launchd起動でも未実体化のファイルを読めるようにする
 - 完了条件: `apps/teams-transcript-fetcher/application` で `python3 -m unittest discover -s tests -t .` が全件成功すること
 - 完了条件: 下流のテスト(meeting-minutes-generator の test_notice_routing)も名前 `<VTT名>.source.json` とキー `siteUrl` を固定しており、契約を両側から守っていること
 - 完了時の確認(2026-12-08): 単体テスト 362件 OK。否定確認: 出どころの書き出しをVTTの書き出しの後ろへ移すと3件が失敗することを確認した。環境スモーク(launchd経由で実際の台帳から出どころファイルが書かれること)は未了。実装PRのマージと `git pull` の後、案件のチームのサイトを監視するフローの追加を待って確かめる。外れた場合は出どころファイルが書かれず、下流は既定の投稿先(本人用チャネル)へ出す(WARNINGのログで分かる)
+- 環境スモーク(2026-12-09): 案件のチームのサイトを監視するフローを追加し、そのチームのチャネル会議を録画した。launchd 経由のバッチが VTT と並べて `<VTT名>.source.json` を書き、中身が `siteUrl`(案件のチームのサイト)と `source`(`channel`)の2項目だけであることを確認した。下流はこの出どころで要約を案件の投稿先へ振り分けた
 - 仕様: [requirements.md#トランスクリプトの取得と保存](requirements.md#トランスクリプトの取得と保存) [6] [7] [8] / [requirements.md#ファイル名](requirements.md#ファイル名) [8] / [design.md#トランスクリプトの取得と保存バッチ](design.md#トランスクリプトの取得と保存バッチ) 手順6〜8 / [design.md#セキュリティ](design.md#セキュリティ) / [appendix.md#出どころファイル](appendix.md#出どころファイル)
